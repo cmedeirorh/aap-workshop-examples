@@ -102,10 +102,11 @@ Applies all pending DNF updates to RHEL hosts, then moves the matching ServiceNo
 | `sn_instance` | ServiceNow instance URL |
 | `sn_username` | ServiceNow username |
 | `sn_password` | ServiceNow password |
+| `change_request_number` | *(Optional)* Specific CR number to use (e.g. `CHG0012345`). If omitted, the playbook searches ServiceNow for a `scheduled` CR matching the target hostname. |
 
 ### Prerequisites
 
-A Change Request in `scheduled` state must already exist for each target host (created by `1.1`).
+A Change Request in `scheduled` state must already exist for each target host (created by `1.1`). Alternatively, pass `change_request_number` directly to skip the search.
 
 ### AAP Job Template
 
@@ -351,6 +352,47 @@ None.
 |---------|-------|
 | Playbook | `playbooks/linux/10-rhel_selinux_config.yml` |
 | Credentials | Machine credential |
+
+---
+
+## Migrate RHUI to RHSM
+
+**File:** `playbooks/linux/rhel_migrate_rhui_to_rhsm.yml`
+
+Migrates a RHEL host from the **AWS EC2 RHUI** (Red Hat Update Infrastructure) repositories to a direct **Red Hat Subscription Manager** registration using an activation key. Run this once on newly provisioned AWS instances before switching to any other patching or compliance playbooks.
+
+### What It Does
+
+1. Ensures `subscription-manager` is installed.
+2. Unregisters any existing subscription (graceful if not registered).
+3. Cleans local RHSM consumer data and certificates.
+4. Removes the RHUI client packages (`rh-amazon-rhui-client` and SAP variants).
+5. Finds and deletes all RHUI `.repo` files from `/etc/yum.repos.d/`.
+6. Runs `dnf clean all` to flush cached RHUI metadata.
+7. Registers the host with RHSM using the provided org ID and activation key.
+8. Displays the resulting subscription status.
+
+### Variables
+
+| Variable | Description |
+|----------|-------------|
+| `rhsm_org_id` | Red Hat organization ID (found at console.redhat.com → Settings → Organization) |
+| `rhsm_activation_key` | Activation key name created in Hybrid Cloud Console |
+
+> Store these as an **AAP credential** (custom credential type) or pass them as extra variables. The activation key is passed with `no_log: true` so it never appears in job output.
+
+### Prerequisites
+
+- Target hosts must have network access to `subscription.rhsm.redhat.com`.
+- The activation key must have at least one subscription pool associated with it and the correct system purpose/role set for the target RHEL version.
+
+### AAP Job Template
+
+| Setting | Value |
+|---------|-------|
+| Playbook | `playbooks/linux/rhel_migrate_rhui_to_rhsm.yml` |
+| Credentials | Machine credential |
+| Extra Variables | `rhsm_org_id: "1234567"`, `rhsm_activation_key: "my-key"` |
 
 ---
 
