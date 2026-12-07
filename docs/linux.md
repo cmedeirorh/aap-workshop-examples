@@ -357,7 +357,7 @@ None.
 
 ## Migrate RHUI to RHSM
 
-**File:** `playbooks/linux/rhel_migrate_rhui_to_rhsm.yml`
+**File:** `playbooks/linux/12-rhel_migrate_rhui_to_rhsm.yml`
 
 Migrates a RHEL host from the **AWS EC2 RHUI** (Red Hat Update Infrastructure) repositories to a direct **Red Hat Subscription Manager** registration using an activation key. Run this once on newly provisioned AWS instances before switching to any other patching or compliance playbooks.
 
@@ -369,15 +369,18 @@ Migrates a RHEL host from the **AWS EC2 RHUI** (Red Hat Update Infrastructure) r
 4. Removes the RHUI client packages (`rh-amazon-rhui-client` and SAP variants).
 5. Finds and deletes all RHUI `.repo` files from `/etc/yum.repos.d/`.
 6. Runs `dnf clean all` to flush cached RHUI metadata.
-7. Registers the host with RHSM using the provided org ID and activation key.
+7. Re-enables RHSM repository management (`manage_repos=1` in `/etc/rhsm/rhsm.conf`) — AWS AMIs ship with this disabled so RHUI can control repos.
+8. Registers the host with RHSM using the provided org ID and activation key.
+9. Enables the repositories listed in `rhsm_repos`.
 8. Displays the resulting subscription status.
 
 ### Variables
 
-| Variable | Description |
-|----------|-------------|
-| `rhsm_org_id` | Red Hat organization ID (found at console.redhat.com → Settings → Organization) |
-| `rhsm_activation_key` | Activation key name created in Hybrid Cloud Console |
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `rhsm_org_id` | *(required)* | Red Hat organization ID (found at console.redhat.com → Settings → Organization) |
+| `rhsm_activation_key` | *(required)* | Activation key name created in Hybrid Cloud Console |
+| `rhsm_repos` | `rhel-9-for-x86_64-baseos-rpms`, `rhel-9-for-x86_64-appstream-rpms` | List of RHSM repository IDs to enable after registration. Override for RHEL 8, SAP, or other variants. Set to `[]` to skip repo enablement. |
 
 > Store these as an **AAP credential** (custom credential type) or pass them as extra variables. The activation key is passed with `no_log: true` so it never appears in job output.
 
@@ -390,7 +393,7 @@ Migrates a RHEL host from the **AWS EC2 RHUI** (Red Hat Update Infrastructure) r
 
 | Setting | Value |
 |---------|-------|
-| Playbook | `playbooks/linux/rhel_migrate_rhui_to_rhsm.yml` |
+| Playbook | `playbooks/linux/12-rhel_migrate_rhui_to_rhsm.yml` |
 | Credentials | Machine credential |
 | Extra Variables | `rhsm_org_id: "1234567"`, `rhsm_activation_key: "my-key"` |
 

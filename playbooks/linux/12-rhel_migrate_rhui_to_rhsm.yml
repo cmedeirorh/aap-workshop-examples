@@ -3,6 +3,11 @@
   hosts: all
   become: true
 
+  vars:
+    rhsm_repos:
+      - rhel-9-for-x86_64-baseos-rpms
+      - rhel-9-for-x86_64-appstream-rpms
+
   tasks:
   - name: Ensure subscription-manager is installed
     ansible.builtin.dnf:
@@ -47,6 +52,12 @@
     ansible.builtin.command: dnf clean all
     changed_when: true
 
+  - name: Enable subscription-manager repository management
+    ansible.builtin.replace:
+      path: /etc/rhsm/rhsm.conf
+      regexp: '^\s*manage_repos\s*=\s*0'
+      replace: 'manage_repos = 1'
+
   - name: Register with Red Hat Subscription Manager
     ansible.builtin.command: >
       subscription-manager register
@@ -56,6 +67,11 @@
     register: rhsm_register
     changed_when: "'system has been registered' in rhsm_register.stdout | lower"
     no_log: true
+
+  - name: Enable RHSM repositories
+    ansible.builtin.command: subscription-manager repos --enable {{ item }}
+    loop: "{{ rhsm_repos }}"
+    when: rhsm_repos | length > 0
 
   - name: Verify subscription status
     ansible.builtin.command: subscription-manager status
