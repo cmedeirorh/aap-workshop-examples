@@ -17,3 +17,9 @@
             limit: "{{ event.payload.change_ticket.title.split(':')[1] | replace(' ', '') }}"
             extra_vars: 
               data: "{{ event.payload }}"
+              
+    - name: Print Payload
+      condition: event.payload is defined
+      action:
+        debug:
+          var: event.payload
