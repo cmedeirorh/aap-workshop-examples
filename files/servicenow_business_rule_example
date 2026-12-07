@@ -1,0 +1,75 @@
+(function executeRule(current, previous /*null when async*/) {
+    var EDA_WEBHOOK_URL = 'https://aap-demo..redhatworkshops.io/eda-event-streams/api/eda/v1/external_event_stream/xxxxxxxxxxxxx/post/';
+    var EDA_WEBHOOK_TOKEN = 'xxxxxxxxxx';
+
+    // Guard against duplicate triggers if the rule runs on update when state was already Scheduled
+    if (!current.isNew() && previous && previous.state.toString() === current.state.toString()) {
+        return;
+    }
+
+    var payload = {
+        event: 'change_request.scheduled',
+		source: 'servicenow',
+        event_type: 'change_request_scheduled',
+        timestamp: new GlideDateTime().getDisplayValueInternal(),
+        instance: gs.getProperty('instance_name'),
+        change_request: {
+            sys_id: current.getUniqueValue(),
+            number: current.getValue('number'),
+            short_description: current.getValue('short_description'),
+            type: current.getValue('type'),
+            category: current.getValue('category'),
+            state: current.getValue('state'),
+            state_display: current.getDisplayValue('state'),
+            priority: current.getValue('priority'),
+            risk: current.getValue('risk'),
+            impact: current.getValue('impact'),
+            start_date: current.getValue('start_date'),
+            end_date: current.getValue('end_date'),
+            assignment_group: current.getDisplayValue('assignment_group'),
+            assigned_to: current.getDisplayValue('assigned_to'),
+            cmdb_ci: current.getDisplayValue('cmdb_ci'),
+            url: gs.getProperty('glide.servlet.uri') + 'nav_to.do?uri=change_request.do?sys_id=' + current.getUniqueValue()
+        }
+    };
+
+    try {
+        var request = new sn_ws.RESTMessageV2();
+        request.setEndpoint(EDA_WEBHOOK_URL);
+        request.setHttpMethod('POST');
+
+        // Optional: Uncomment if your internal EDA server requires a MID Server
+        // request.setMIDServer('YOUR_MID_SERVER_NAME');
+
+        request.setRequestHeader('Content-Type', 'application/json');
+        request.setRequestHeader('Authorization', 'Bearer ' + EDA_WEBHOOK_TOKEN);
+        request.setRequestBody(JSON.stringify(payload));
+
+        // Optional timeout in milliseconds (10 seconds)
+        request.setHttpTimeout(10000);
+
+        var response = request.execute();
+        var httpStatus = response.getStatusCode();
+        var responseBody = response.getBody();
+        var errorMessage = response.haveError() ? response.getErrorMessage() : '';
+
+        if (httpStatus < 200 || httpStatus >= 300 || response.haveError()) {
+            gs.error(
+                'Ansible EDA webhook failed for Change ' + current.getValue('number') +
+                ' (' + current.getUniqueValue() + '). HTTP Status: ' + httpStatus +
+                ' | Error: ' + errorMessage +
+                ' | Body: ' + responseBody
+            );
+        } else {
+            gs.info(
+                'Ansible EDA webhook sent for Change ' + current.getValue('number') +
+                ' (' + current.getUniqueValue() + '). HTTP Status: ' + httpStatus
+            );
+        }
+    } catch (ex) {
+        gs.error(
+            'Exception sending Ansible EDA webhook for Change ' + current.getValue('number') +
+            ' (' + current.getUniqueValue() + '): ' + ex.getMessage()
+        );
+    }
+})(current, previous);
