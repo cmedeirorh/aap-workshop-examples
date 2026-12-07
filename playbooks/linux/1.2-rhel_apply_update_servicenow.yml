@@ -13,7 +13,7 @@
       query:
         - short_description: "LIKE {{ inventory_hostname }}"
           state: = scheduled
-          sys_created_by: = ansible
+          sys_created_by: = {{ sn_username }}
     register: changerequest_info
     when: change_request_number | default('') | length == 0
 

@@ -21,7 +21,7 @@
       query:
         - short_description: "LIKE {{ inventory_hostname }}"
           state: = new
-          sys_created_by: = ansible
+          sys_created_by: = {{ sn_username }}
     register: changerequest_info
 
   - name: Set facts
