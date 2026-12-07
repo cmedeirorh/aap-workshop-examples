@@ -1,0 +1,68 @@
+---
+- name: Migrate RHEL from AWS RHUI to Red Hat Subscription Manager
+  hosts: all
+  become: true
+
+  tasks:
+  - name: Ensure subscription-manager is installed
+    ansible.builtin.dnf:
+      name: subscription-manager
+      state: present
+
+  - name: Unregister from any existing subscription
+    ansible.builtin.command: subscription-manager unregister
+    register: unregister_result
+    failed_when:
+      - unregister_result.rc != 0
+      - "'not registered' not in unregister_result.stderr | lower"
+    changed_when: unregister_result.rc == 0
+
+  - name: Clean local subscription-manager state
+    ansible.builtin.command: subscription-manager clean
+    changed_when: true
+
+  - name: Remove RHUI client packages
+    ansible.builtin.dnf:
+      name:
+        - rh-amazon-rhui-client
+        - rh-amazon-rhui-client-sap-bundle
+        - rh-amazon-rhui-client-sap-bundle-e4s
+      state: absent
+
+  - name: Find RHUI repository files
+    ansible.builtin.find:
+      paths: /etc/yum.repos.d
+      patterns:
+        - "rhui*.repo"
+        - "redhat-rhui*.repo"
+    register: rhui_repo_files
+
+  - name: Remove RHUI repository files
+    ansible.builtin.file:
+      path: "{{ item.path }}"
+      state: absent
+    loop: "{{ rhui_repo_files.files }}"
+
+  - name: Clean DNF cache
+    ansible.builtin.command: dnf clean all
+    changed_when: true
+
+  - name: Register with Red Hat Subscription Manager
+    ansible.builtin.command: >
+      subscription-manager register
+      --org="{{ rhsm_org_id }}"
+      --activationkey="{{ rhsm_activation_key }}"
+      --force
+    register: rhsm_register
+    changed_when: "'system has been registered' in rhsm_register.stdout | lower"
+    no_log: true
+
+  - name: Verify subscription status
+    ansible.builtin.command: subscription-manager status
+    register: rhsm_status
+    changed_when: false
+    failed_when: false
+
+  - name: Display subscription status
+    ansible.builtin.debug:
+      var: rhsm_status.stdout_lines
