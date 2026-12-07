@@ -22,7 +22,7 @@
       msg: "No Change Request set as SCHEDULED was found."
     when:
       - change_request_number | default('') | length == 0
-      - changerequest_info.records[0].number is undefined or changerequest_info.records[0].number == None or changerequest_info.records[0].number | length == 0
+      - changerequest_info.records | default([]) | length == 0
 
   - name: Set CR number from extra var
     ansible.builtin.set_fact:
