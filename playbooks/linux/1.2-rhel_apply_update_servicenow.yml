@@ -13,13 +13,26 @@
       query:
         - short_description: "LIKE {{ inventory_hostname }}"
           state: = scheduled
-          sys_created_by: = ansible      
-    register: changerequest_info 
+          sys_created_by: = ansible
+    register: changerequest_info
+    when: change_request_number | default('') | length == 0
 
   - name: Ensure a ticket was found
     ansible.builtin.fail:
       msg: "No Change Request set as SCHEDULED was found."
-    when: changerequest_info.records[0].number is undefined or changerequest_info.records[0].number == None or changerequest_info.records[0].number | length == 0
+    when:
+      - change_request_number | default('') | length == 0
+      - changerequest_info.records[0].number is undefined or changerequest_info.records[0].number == None or changerequest_info.records[0].number | length == 0
+
+  - name: Set CR number from extra var
+    ansible.builtin.set_fact:
+      cr_number: "{{ change_request_number }}"
+    when: change_request_number | default('') | length > 0
+
+  - name: Set CR number from search result
+    ansible.builtin.set_fact:
+      cr_number: "{{ changerequest_info.records[0].number }}"
+    when: change_request_number | default('') | length == 0
    
   - name: Update all installed packages using DNF module
     ansible.builtin.dnf:
@@ -44,7 +57,7 @@
           password: "{{ sn_password }}"
       state: "{{ item }}"
       assignment_group: "Software"
-      number: "{{ changerequest_info.records[0].number }}"
+      number: "{{ cr_number }}"
     loop:
       - implement
       - review
@@ -69,7 +82,7 @@
         - {{ pkg }}
         {% endfor %}
       assignment_group: "Software"
-      number: "{{ changerequest_info.records[0].number }}"
+      number: "{{ cr_number }}"
     register: updated_ticket
     when: dnf_updates is changed
 
