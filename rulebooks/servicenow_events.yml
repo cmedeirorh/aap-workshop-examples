@@ -14,7 +14,7 @@
           name: "RHEL ServiceNow - Apply Updates"
           organization: Default
           job_args:
-            limit: "{{ event.payload.change_ticket.title.split(':')[1] | replace(' ', '') }}"
+            limit: "{{ event.payload.change_request.short_description.split(':')[1] | replace(' ', '') }}"
             extra_vars: 
               data: "{{ event.payload }}"
               
