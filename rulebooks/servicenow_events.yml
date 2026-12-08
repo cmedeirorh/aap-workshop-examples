@@ -17,6 +17,7 @@
             limit: "{{ event.payload.change_request.short_description.split(':')[1] | replace(' ', '') }}"
             extra_vars: 
               data: "{{ event.payload }}"
+              change_request_number: "{{ event.payload.change_request.number }}"
               
     - name: Print Payload
       condition: event.payload is defined
